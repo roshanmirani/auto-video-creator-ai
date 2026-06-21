@@ -1,0 +1,160 @@
+name: auto-video-creator-ai
+
+x-backend-image: &backend-image
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  image: auto-video-creator-backend:latest
+  env_file:
+    - ./backend/.env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  volumes:
+    - storage_data:/app/storage
+    - tts_models:/app/tts_models
+    - ./assets:/app/assets
+  networks:
+    - avc_network
+
+services:
+  # ============================================================
+  # Datastore
+  # ============================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: avc_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-avc_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_strong_password}
+      POSTGRES_DB: ${POSTGRES_DB:-auto_video_creator}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-avc_user} -d ${POSTGRES_DB:-auto_video_creator}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - avc_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: avc_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - avc_network
+
+  # ============================================================
+  # Backend API
+  # ============================================================
+  api:
+    <<: *backend-image
+    container_name: avc_api
+    restart: unless-stopped
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ============================================================
+  # Celery worker — runs the AI pipeline (GPU-bound stages)
+  # ============================================================
+  worker:
+    <<: *backend-image
+    container_name: avc_worker
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=2 -Q rendering
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    # NOTE: remove the `deploy.resources` block above if running CPU-only
+    # (set XTTS_DEVICE=cpu and WHISPER_DEVICE=cpu in backend/.env in that case).
+
+  # ============================================================
+  # Celery monitoring UI (optional but included for observability)
+  # ============================================================
+  flower:
+    <<: *backend-image
+    container_name: avc_flower
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app flower --port=5555
+    ports:
+      - "5555:5555"
+    depends_on:
+      - worker
+
+  # ============================================================
+  # Frontend (Next.js)
+  # ============================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: auto-video-creator-frontend:latest
+    container_name: avc_frontend
+    restart: unless-stopped
+    env_file:
+      - ./frontend/.env
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    networks:
+      - avc_network
+
+  # ============================================================
+  # Reverse proxy (production: TLS termination + routing)
+  # ============================================================
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: avc_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/nginx/certs:/etc/nginx/certs:ro
+      - storage_data:/var/www/media:ro
+    depends_on:
+      - api
+      - frontend
+    networks:
+      - avc_network
+    profiles:
+      - production
+
+networks:
+  avc_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  storage_data:
+  tts_models:
