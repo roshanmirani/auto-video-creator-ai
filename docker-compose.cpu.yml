@@ -1,0 +1,14 @@
+# CPU-only deployment override.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
+#
+# Removes the GPU device reservation from the worker service and switches
+# the backend Dockerfile's base image expectations are still CUDA-capable,
+# but XTTS/Whisper will run on CPU (slower, especially XTTS — expect Piper
+# to be the more practical engine choice for CPU-only deployments).
+#
+# Also recommended: set XTTS_DEVICE=cpu, WHISPER_DEVICE=cpu,
+# WHISPER_COMPUTE_TYPE=int8 in backend/.env when using this override.
+
+services:
+  worker:
+    deploy: {}

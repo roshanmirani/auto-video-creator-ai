@@ -1,0 +1,38 @@
+# ---- Environment ----
+.env
+backend/.env
+frontend/.env
+
+# ---- Python ----
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# ---- Node / Next.js ----
+node_modules/
+.next/
+out/
+frontend/.next/
+frontend/node_modules/
+next-env.d.ts
+
+# ---- Storage / generated media (large binary outputs, never commit) ----
+backend/storage/uploads/*
+backend/storage/footage_cache/*
+backend/storage/tts_cache/*
+backend/storage/renders/*
+backend/storage/thumbnails/*
+!backend/storage/**/.gitkeep
+
+# ---- TTS models (large downloads, fetched at deploy time) ----
+tts_models/
+
+# ---- Misc ----
+.DS_Store
+*.log
+.idea/
+.vscode/

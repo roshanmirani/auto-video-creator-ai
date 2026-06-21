@@ -1,0 +1,20 @@
+[
+  {
+    "id": "mixkit-example-001",
+    "tags": ["ocean", "water", "waves", "nature", "calm"],
+    "download_url": "https://assets.mixkit.co/videos/REPLACE_WITH_REAL_PATH/preview.mp4",
+    "width": 1920,
+    "height": 1080,
+    "duration_seconds": 12.0,
+    "thumbnail_url": "https://assets.mixkit.co/videos/REPLACE_WITH_REAL_PATH/thumb.jpg"
+  },
+  {
+    "id": "mixkit-example-002",
+    "tags": ["city", "traffic", "night", "urban", "lights"],
+    "download_url": "https://assets.mixkit.co/videos/REPLACE_WITH_REAL_PATH/preview.mp4",
+    "width": 1920,
+    "height": 1080,
+    "duration_seconds": 15.0,
+    "thumbnail_url": "https://assets.mixkit.co/videos/REPLACE_WITH_REAL_PATH/thumb.jpg"
+  }
+]
