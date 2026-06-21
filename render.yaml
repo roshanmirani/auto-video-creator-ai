@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: auto-video-creator-frontend
+    runtime: node
+    buildCommand: cd frontend && npm install && npm run build
+    startCommand: cd frontend && npm start
+    envVars:
+      - key: NEXT_PUBLIC_API_BASE_URL
+        value: https://auto-video-creator-api.onrender.com/api/v1
+    routes:
+      - path: /
+        destination: http://localhost:3000
+
+  - type: web
+    name: auto-video-creator-api
+    runtime: python
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
+    envVars:
+      - key: DATABASE_URL
+        fromService:
+          name: postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: redis
+          property: connectionString
+    routes:
+      - path: /api/v1
+        destination: http://localhost:8000/api/v1
+
+  - type: pserv
+    name: postgres
+    runtime: postgres
+    plan: free
+    ipAllowList: []
+
+  - type: redis
+    name: redis
+    plan: free
+    ipAllowList: []
